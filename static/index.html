@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Expense & Split Ledger</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div class="max-w-6xl mx-auto px-4 py-8">
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+      <div>
+        <h1 class="text-3xl font-bold tracking-tight text-slate-900">Smart Expense & Split Ledger</h1>
+        <p class="text-slate-600 text-sm mt-1">Multi-currency tracking • Automated receipt parser • Minimum-cash-flow debt simplification</p>
+      </div>
+      <div class="flex gap-2">
+        <input id="newUserName" type="text" placeholder="Add member name..." class="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button onclick="addUser()" class="px-4 py-2 bg-slate-800 text-white text-sm font-medium rounded-lg hover:bg-slate-700 transition">Add Member</button>
+      </div>
+    </header>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-semibold uppercase text-slate-500">Total Group Spend (INR)</p>
+        <p id="totalSpend" class="text-2xl font-bold text-slate-900 mt-1">₹0.00</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-semibold uppercase text-slate-500">Projected Next Month (+5%)</p>
+        <p id="forecastSpend" class="text-2xl font-bold text-indigo-600 mt-1">₹0.00</p>
+      </div>
+      <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+        <p class="text-xs font-semibold uppercase text-slate-500">Simplified Transactions Needed</p>
+        <p id="txCount" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Left Column: Add Expense + Receipt Parser -->
+      <div class="space-y-6">
+        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+          <h2 class="text-lg font-semibold mb-4">Add New Expense</h2>
+          <form id="expenseForm" onsubmit="submitExpense(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Description</label>
+              <input id="expDesc" required type="text" placeholder="e.g. Dinner, Uber, Rent" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Amount</label>
+                <input id="expAmount" required type="number" step="0.01" min="0.01" placeholder="0.00" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Currency</label>
+                <select id="expCurrency" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                  <option value="INR">INR (₹)</option>
+                  <option value="USD">USD ($)</option>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="GBP">GBP (£)</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Category</label>
+                <select id="expCategory" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white">
+                  <option>Food</option>
+                  <option>Travel</option>
+                  <option>Groceries</option>
+                  <option>Subscriptions</option>
+                  <option>Utilities</option>
+                  <option>General</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Paid By</label>
+                <select id="expPaidBy" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"></select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Split Between</label>
+              <div id="participantsList" class="flex flex-wrap gap-2 mt-1"></div>
+            </div>
+            <button type="submit" class="w-full py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-500 transition">Add Expense</button>
+          </form>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+          <h2 class="text-lg font-semibold mb-2">Smart Receipt Text Parser</h2>
+          <p class="text-xs text-slate-500 mb-3">Paste raw receipt text to auto-fill description, total, and category.</p>
+          <textarea id="receiptText" rows="3" placeholder="Spice Garden Restaurant&#10;Paneer Tikka 320&#10;Total: 840.00" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs mb-2"></textarea>
+          <button onclick="parseReceipt()" class="w-full py-2 bg-slate-100 text-slate-800 text-xs font-semibold rounded-lg border border-slate-300 hover:bg-slate-200 transition">Auto-Parse Receipt</button>
+        </div>
+      </div>
+
+      <!-- Right 2 Columns: Settlements, Balances & Ledger -->
+      <div class="lg:col-span-2 space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+            <h2 class="text-lg font-semibold mb-3">Simplified Settlements</h2>
+            <p class="text-xs text-slate-500 mb-3">Fewest transfers required to settle everyone to ₹0.</p>
+            <div id="settlementsList" class="space-y-2"></div>
+          </div>
+
+          <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+            <h2 class="text-lg font-semibold mb-3">Net Member Balances</h2>
+            <p class="text-xs text-slate-500 mb-3">Green = owed money • Red = owes money.</p>
+            <div id="balancesList" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold">Expense Ledger</h2>
+            <span id="ledgerCount" class="text-xs text-slate-500">0 entries</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th class="py-2 pr-3">Description</th>
+                  <th class="py-2 px-3">Category</th>
+                  <th class="py-2 px-3">Paid By</th>
+                  <th class="py-2 px-3">Split With</th>
+                  <th class="py-2 px-3 text-right">Amount</th>
+                  <th class="py-2 pl-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentUsers = [];
+
+    async function fetchState() {
+      const res = await fetch('/api/state');
+      const data = await res.json();
+      currentUsers = data.users;
+
+      document.getElementById('totalSpend').textContent = `₹${data.total_spend_inr.toFixed(2)}`;
+      document.getElementById('forecastSpend').textContent = `₹${data.forecast_inr.toFixed(2)}`;
+      document.getElementById('txCount').textContent = data.settlements.length;
+      document.getElementById('ledgerCount').textContent = `${data.expenses.length} entries`;
+
+      // Populate Paid By dropdown
+      const paidBy = document.getElementById('expPaidBy');
+      const prevPaid = paidBy.value;
+      paidBy.innerHTML = currentUsers.map(u => `<option value="${u}">${u}</option>`).join('');
+      if (currentUsers.includes(prevPaid)) paidBy.value = prevPaid;
+
+      // Populate Participants checkboxes
+      const partsDiv = document.getElementById('participantsList');
+      partsDiv.innerHTML = currentUsers.map(u => `
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs cursor-pointer">
+          <input type="checkbox" name="participants" value="${u}" checked class="accent-indigo-600" />
+          <span>${u}</span>
+        </label>
+      `).join('');
+
+      // Settlements
+      const setDiv = document.getElementById('settlementsList');
+      if (data.settlements.length === 0) {
+        setDiv.innerHTML = '<p class="text-sm text-emerald-600 font-medium">All settled up! 🎉</p>';
+      } else {
+        setDiv.innerHTML = data.settlements.map(s => `
+          <div class="flex items-center justify-between p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-sm">
+            <span><strong>${s.from}</strong> pays <strong>${s.to}</strong></span>
+            <span class="font-bold text-emerald-700">₹${s.amount.toFixed(2)}</span>
+          </div>
+        `).join('');
+      }
+
+      // Balances
+      const balDiv = document.getElementById('balancesList');
+      balDiv.innerHTML = Object.entries(data.balances).map(([name, amt]) => {
+        const cls = amt > 0.01 ? 'text-emerald-600' : (amt < -0.01 ? 'text-rose-600' : 'text-slate-500');
+        const label = amt > 0.01 ? `+₹${amt.toFixed(2)}` : (amt < -0.01 ? `-₹${Math.abs(amt).toFixed(2)}` : '₹0.00');
+        return `
+          <div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-0 text-sm">
+            <span class="font-medium">${name}</span>
+            <span class="font-semibold ${cls}">${label}</span>
+          </div>
+        `;
+      }).join('');
+
+      // Ledger
+      const tbody = document.getElementById('ledgerBody');
+      tbody.innerHTML = data.expenses.map(e => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 pr-3 font-medium">${e.description}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs">${e.category}</span></td>
+          <td class="py-2.5 px-3">${e.paid_by}</td>
+          <td class="py-2.5 px-3 text-xs text-slate-600">${e.participants.split(',').join(', ')}</td>
+          <td class="py-2.5 px-3 text-right font-semibold">${e.currency} ${Number(e.amount).toFixed(2)}</td>
+          <td class="py-2.5 pl-3 text-right">
+            <button onclick="deleteExpense(${e.id})" class="text-xs text-rose-600 hover:underline">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function addUser() {
+      const input = document.getElementById('newUserName');
+      const name = input.value.trim();
+      if (!name) return;
+      const res = await fetch('/api/users', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name})
+      });
+      if (res.ok) {
+        input.value = '';
+        fetchState();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Could not add member');
+      }
+    }
+
+    async function submitExpense(e) {
+      e.preventDefault();
+      const participants = Array.from(document.querySelectorAll('input[name="participants"]:checked')).map(el => el.value);
+      if (participants.length === 0) {
+        alert('Select at least one participant.');
+        return;
+      }
+      const payload = {
+        description: document.getElementById('expDesc').value,
+        amount: parseFloat(document.getElementById('expAmount').value),
+        currency: document.getElementById('expCurrency').value,
+        category: document.getElementById('expCategory').value,
+        paid_by: document.getElementById('expPaidBy').value,
+        participants
+      };
+      const res = await fetch('/api/expenses', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        document.getElementById('expDesc').value = '';
+        document.getElementById('expAmount').value = '';
+        fetchState();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Failed to add expense');
+      }
+    }
+
+    async function deleteExpense(id) {
+      await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
+      fetchState();
+    }
+
+    async function parseReceipt() {
+      const text = document.getElementById('receiptText').value.trim();
+      if (!text) return;
+      const res = await fetch('/api/parse-receipt', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({text})
+      });
+      const data = await res.json();
+      if (data.description) document.getElementById('expDesc').value = data.description;
+      if (data.amount) document.getElementById('expAmount').value = data.amount;
+      if (data.category) document.getElementById('expCategory').value = data.category;
+    }
+
+    fetchState();
+  </script>
+</body>
+</html>
